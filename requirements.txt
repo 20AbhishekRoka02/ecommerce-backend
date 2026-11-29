@@ -12,7 +12,7 @@ inflection==0.5.1
 packaging==26.2
 pillow==12.2.0
 # psycopg2-binary==2.9.12
-psycopg
+psycopg==3.3.5
 PyJWT==2.12.1
 python-dotenv==1.2.2
 pytz==2026.1.post1
