@@ -23,7 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-q-q!-jdjhbw)8dbs@qmb=ni6n@6jw=#7z9+ozbb522lb)*_g0#'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG')
 
 ALLOWED_HOSTS = []
 
@@ -78,11 +78,11 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('DEV_POSTGRES_DB_NAME'),
-        'USER': os.environ.get('DEV_POSTGRES_USER'),
-        'PASSWORD': os.environ.get('DEV_POSTGRES_PASSWORD'),
-        'HOST': os.environ.get('DEV_POSTGRES_HOST'),
-        'PORT': os.environ.get('DEV_POSTGRES_PORT'),
+        'NAME': os.environ.get('DB_NAME'),
+        'USER': os.environ.get('DB_USER'),
+        'PASSWORD': os.environ.get('DB_PASSWORD'),
+        'HOST': os.environ.get('DB_HOST'),
+        'PORT': os.environ.get('DB_PORT'),
         'OPTIONS': {
                 "sslmode": "disable",
         },
