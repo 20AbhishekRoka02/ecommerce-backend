@@ -8,11 +8,11 @@ django-js-asset==3.1.2
 djangorestframework==3.17.1
 djangorestframework_simplejwt==5.5.1
 drf-yasg==1.21.15
-gunicorn==25.3.0
 inflection==0.5.1
 packaging==26.2
 pillow==12.2.0
-psycopg2-binary==2.9.12
+# psycopg2-binary==2.9.12
+psycopg
 PyJWT==2.12.1
 python-dotenv==1.2.2
 pytz==2026.1.post1

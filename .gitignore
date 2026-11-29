@@ -224,4 +224,5 @@ __marimo__/
 
 *.webp
 *.png
-media*
+media/
+staticfiles/
