@@ -34,6 +34,18 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# Behind Railway's HTTPS proxy: trust X-Forwarded-Proto and allow HTTPS origins
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+] + [
+    "https://" + host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip() and host.strip() not in ("localhost", "127.0.0.1") and not host.strip().startswith(".")
+]
+
 
 # Application definition
 
