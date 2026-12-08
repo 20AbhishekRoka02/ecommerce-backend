@@ -89,8 +89,7 @@ class ProductSpecification(models.Model):
         max_length=120,
         help_text="e.g., Input Voltage, Output, Warranty",
     )
-    value = models.CharField(
-        max_length=255,
+    value = models.TextField(
         help_text="e.g., 180-264V AC, 24V DC / 10A",
     )
     sort_order = models.PositiveIntegerField(default=0)

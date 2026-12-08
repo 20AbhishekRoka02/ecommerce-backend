@@ -68,9 +68,8 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "value",
-                    models.CharField(
+                    models.TextField(
                         help_text="e.g., 180-264V AC, 24V DC / 10A",
-                        max_length=255,
                     ),
                 ),
                 ("sort_order", models.PositiveIntegerField(default=0)),
