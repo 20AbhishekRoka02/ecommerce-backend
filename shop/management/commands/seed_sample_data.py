@@ -6,7 +6,13 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from shop.models import CompanyConfig, Category, Product, ProductImage
+from shop.models import (
+    CompanyConfig,
+    Category,
+    Product,
+    ProductImage,
+    ProductSpecification,
+)
 
 
 def make_placeholder_image(label: str, bg_color: tuple, size=(800, 600)) -> ContentFile:
@@ -174,6 +180,7 @@ class Command(BaseCommand):
         for p_data in products_data:
             color = p_data["color"]
             cat_name = p_data["category"]
+            specifications = p_data.pop("specifications")
             defaults = {
                 key: value
                 for key, value in p_data.items()
@@ -185,6 +192,19 @@ class Command(BaseCommand):
             product, _ = Product.objects.update_or_create(
                 sku=p_data["sku"],
                 defaults=defaults,
+            )
+
+            product.specifications.all().delete()
+            ProductSpecification.objects.bulk_create(
+                [
+                    ProductSpecification(
+                        product=product,
+                        name=name,
+                        value=value,
+                        sort_order=index,
+                    )
+                    for index, (name, value) in enumerate(specifications.items())
+                ]
             )
 
             # 4. ProductImages

@@ -5,7 +5,12 @@ from types import SimpleNamespace
 
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
-from shop.models import Category, CompanyConfig, Product, ProductImage
+from shop.models import (
+    Category,
+    CompanyConfig,
+    Product,
+    ProductImage,
+)
 from shop.serializers import ProductSerializer
 
 
@@ -69,7 +74,14 @@ class ProductSerializerTests(SimpleTestCase):
             moq="10 Pcs",
             badge=None,
             short_description="Industrial sensor module",
-            specifications={"Output": "4-20mA"},
+            specifications=[
+                SimpleNamespace(
+                    id=31,
+                    name="Output",
+                    value="4-20mA",
+                    sort_order=0,
+                )
+            ],
             is_featured=False,
             is_active=True,
             images=[
@@ -102,6 +114,10 @@ class ProductSerializerTests(SimpleTestCase):
         )
         self.assertEqual(data["images"][0]["alt_text"], "Front view")
         self.assertEqual(data["images"][1]["sort_order"], 1)
+        self.assertEqual(
+            data["specifications"],
+            [{"id": 31, "name": "Output", "value": "4-20mA", "sort_order": 0}],
+        )
 
 
 class SlugifyOnSaveTests(TestCase):
@@ -129,7 +145,6 @@ class SlugifyOnSaveTests(TestCase):
             category=category,
             moq="1",
             short_description="Fast charger",
-            specifications={},
             is_featured=False,
             is_active=True,
         )
@@ -177,3 +192,21 @@ class SeedSampleDataCommandTests(TestCase):
                     image_path = Path(image.path).resolve()
                     self.assertTrue(image_path.is_relative_to(media_root.resolve()))
                     self.assertTrue(image_path.is_file())
+
+    def test_seeded_product_specifications_are_ordered_rows(self):
+        with TemporaryDirectory() as directory:
+            with override_settings(MEDIA_ROOT=directory):
+                call_command("seed_sample_data", stdout=StringIO())
+
+        product = Product.objects.get(sku="IR-SMPS-2410")
+        specifications = list(product.specifications.all())
+
+        self.assertEqual(
+            [(spec.name, spec.value, spec.sort_order) for spec in specifications],
+            [
+                ("Input Voltage", "180-264V AC", 0),
+                ("Output", "24V DC / 10A (240W)", 1),
+                ("Cooling", "Natural Convection", 2),
+                ("Certification", "CE / RoHS", 3),
+            ],
+        )

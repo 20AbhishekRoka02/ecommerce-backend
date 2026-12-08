@@ -54,7 +54,6 @@ class Product(models.Model):
     badge = models.CharField(choices=BadgeChoice.choices, blank=True,
                              null=True)
     short_description = models.TextField()
-    specifications = models.JSONField()
     is_featured = models.BooleanField()
     is_active = models.BooleanField()
 
@@ -78,3 +77,26 @@ class ProductImage(models.Model):
 
     def __str__(self):
         return f"{self.product.title} - Image {self.id}"
+
+
+class ProductSpecification(models.Model):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="specifications",
+    )
+    name = models.CharField(
+        max_length=120,
+        help_text="e.g., Input Voltage, Output, Warranty",
+    )
+    value = models.CharField(
+        max_length=255,
+        help_text="e.g., 180-264V AC, 24V DC / 10A",
+    )
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return f"{self.name}: {self.value}"

@@ -5,7 +5,7 @@ from rest_framework.pagination import PageNumberPagination
 
 # Create your views here.
 class ProductViewSet(ReadOnlyModelViewSet):
-    queryset = Product.objects.all()
+    queryset = Product.objects.prefetch_related("images", "specifications")
     serializer_class = ProductSerializer
     pagination_class = PageNumberPagination
 

@@ -1,5 +1,11 @@
 from django.contrib import admin
-from shop.models import CompanyConfig, Category, Product, ProductImage
+from shop.models import (
+    CompanyConfig,
+    Category,
+    Product,
+    ProductImage,
+    ProductSpecification,
+)
 
 
 class CompanyConfigAdmin(admin.ModelAdmin):
@@ -17,9 +23,15 @@ class ProductImageInline(admin.TabularInline):
     extra = 1
 
 
+class ProductSpecificationInline(admin.TabularInline):
+    model = ProductSpecification
+    extra = 3
+    fields = ["name", "value", "sort_order"]
+
+
 class ProductAdmin(admin.ModelAdmin):
     list_display = ["title", "category", "badge", "is_featured", "is_active"]
-    inlines = [ProductImageInline]
+    inlines = [ProductImageInline, ProductSpecificationInline]
 
 
 class CategoryAdmin(admin.ModelAdmin):
