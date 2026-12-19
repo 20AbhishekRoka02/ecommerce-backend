@@ -3,7 +3,7 @@ from shop.models import Product, Category, CompanyConfig
 from shop.serializers import ProductSerializer, CategorySerializer, CompanyConfigSerializer
 from rest_framework.pagination import PageNumberPagination
 
-# Create your views here.
+# Create your views here. 123
 class ProductViewSet(ReadOnlyModelViewSet):
     queryset = Product.objects.prefetch_related("images", "specifications")
     serializer_class = ProductSerializer
