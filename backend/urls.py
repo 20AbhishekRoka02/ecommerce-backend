@@ -14,14 +14,26 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+import mimetypes
+import os
+import posixpath
+
 from django.conf import settings
+from django.core.files.storage import default_storage
+from django.http import FileResponse, Http404
 from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.static import serve
 
 
 def serve_media(request, path):
-    return serve(request, path, document_root=settings.MEDIA_ROOT)
+    if not os.environ.get('BUCKET'):
+        return serve(request, path, document_root=settings.MEDIA_ROOT)
+    name = posixpath.normpath(path).lstrip('/')
+    if name.startswith('..') or not default_storage.exists(name):
+        raise Http404
+    content_type = mimetypes.guess_type(name)[0] or 'application/octet-stream'
+    return FileResponse(default_storage.open(name, 'rb'), content_type=content_type)
 
 
 urlpatterns = [
