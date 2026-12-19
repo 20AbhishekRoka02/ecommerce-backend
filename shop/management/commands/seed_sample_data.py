@@ -12,6 +12,7 @@ from shop.models import (
     Product,
     ProductImage,
     ProductSpecification,
+    ProductVideo,
 )
 
 
@@ -224,6 +225,53 @@ class Command(BaseCommand):
                     make_placeholder_image(f"{product.sku} (View {idx + 1})", color),
                     save=True,
                 )
+
+        smps = Product.objects.get(sku="IR-SMPS-2410")
+        smps_poster = smps.images.order_by("sort_order", "id").first()
+
+        ProductVideo.objects.update_or_create(
+            product=smps,
+            title="SMPS product demonstration",
+            defaults={
+                "file": "products/videos/smps-demo.mp4",
+                "poster": smps_poster.image.name if smps_poster else None,
+                "mime_type": "video/mp4",
+                "sort_order": 1,
+                "is_active": True,
+            },
+        )
+        ProductVideo.objects.update_or_create(
+            product=smps,
+            title="SMPS installation guide",
+            defaults={
+                "file": "products/videos/smps-install.webm",
+                "poster": None,
+                "mime_type": "video/webm",
+                "sort_order": 2,
+                "is_active": True,
+            },
+        )
+
+        power_module = Product.objects.get(sku="IR-PSU-1220")
+        power_module_poster = power_module.images.order_by(
+            "sort_order",
+            "id",
+        ).first()
+        ProductVideo.objects.update_or_create(
+            product=power_module,
+            title="Inactive archived demonstration",
+            defaults={
+                "file": "products/videos/smps-demo.mp4",
+                "poster": (
+                    power_module_poster.image.name
+                    if power_module_poster
+                    else None
+                ),
+                "mime_type": "video/mp4",
+                "sort_order": 1,
+                "is_active": False,
+            },
+        )
 
         self.stdout.write(
             self.style.SUCCESS(

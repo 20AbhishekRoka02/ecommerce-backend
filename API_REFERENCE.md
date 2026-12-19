@@ -100,10 +100,25 @@ configuration list responses are plain JSON arrays, not paginated objects.
       "sort_order": 1
     }
   ],
-  "specifications": {
-    "Input Voltage": "180-264V AC",
-    "Output": "24V DC / 10A (240W)"
-  },
+  "videos": [
+    {
+      "id": 12,
+      "title": "SMPS product demonstration",
+      "file_url": "http://localhost:8000/media/products/videos/smps-demo.mp4",
+      "poster_url": "http://localhost:8000/media/products/videos/smps-demo-poster.jpg",
+      "mime_type": "video/mp4",
+      "sort_order": 1,
+      "is_active": true
+    }
+  ],
+  "specifications": [
+    {
+      "id": 31,
+      "name": "Output",
+      "value": "24V DC / 10A (240W)",
+      "sort_order": 1
+    }
+  ],
   "is_featured": true,
   "is_active": true
 }
@@ -117,6 +132,12 @@ of `"New Arrival"`, `"Bulk Deal"`, `"Trending"`, or `"Best Seller"`.
 database `id`, an `image` URL, optional `alt_text` (empty string when unset),
 and `sort_order`. Images are returned by ascending `sort_order`, with ID as a
 tie-breaker. An empty array means no product images are available.
+
+`videos` is an array of active product video records. Each item contains
+absolute `file_url` and optional absolute `poster_url` values, plus `title`,
+`mime_type`, `sort_order`, and `is_active`. Videos are returned by ascending
+`sort_order`, with ID as a tie-breaker. Products with no active videos return
+`"videos": []`.
 
 ### Category
 

@@ -1,11 +1,22 @@
 from rest_framework.viewsets import ReadOnlyModelViewSet
-from shop.models import Product, Category, CompanyConfig
+from django.db.models import Prefetch
+from shop.models import Product, Category, CompanyConfig, ProductVideo
 from shop.serializers import ProductSerializer, CategorySerializer, CompanyConfigSerializer
 from rest_framework.pagination import PageNumberPagination
 
-# Create your views here. 123
 class ProductViewSet(ReadOnlyModelViewSet):
-    queryset = Product.objects.prefetch_related("images", "specifications")
+    queryset = Product.objects.select_related("category").prefetch_related(
+        "images",
+        "specifications",
+        Prefetch(
+            "videos",
+            queryset=ProductVideo.objects.filter(is_active=True).order_by(
+                "sort_order",
+                "id",
+            ),
+            to_attr="active_videos",
+        ),
+    )
     serializer_class = ProductSerializer
     pagination_class = PageNumberPagination
 

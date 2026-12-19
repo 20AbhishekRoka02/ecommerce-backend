@@ -106,7 +106,7 @@ DATABASES = {
         'HOST': os.environ.get('DB_HOST'),
         'PORT': os.environ.get('DB_PORT'),
         'OPTIONS': {
-                "sslmode": "require",
+                "sslmode": os.environ.get('SSL_MODE'),
         },
     }
 }

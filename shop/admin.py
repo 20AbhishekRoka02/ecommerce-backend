@@ -5,6 +5,7 @@ from shop.models import (
     Product,
     ProductImage,
     ProductSpecification,
+    ProductVideo,
 )
 
 
@@ -29,9 +30,26 @@ class ProductSpecificationInline(admin.TabularInline):
     fields = ["name", "value", "sort_order"]
 
 
+class ProductVideoInline(admin.TabularInline):
+    model = ProductVideo
+    extra = 1
+    fields = [
+        "title",
+        "file",
+        "poster",
+        "mime_type",
+        "sort_order",
+        "is_active",
+    ]
+
+
 class ProductAdmin(admin.ModelAdmin):
     list_display = ["title", "category", "badge", "is_featured", "is_active"]
-    inlines = [ProductImageInline, ProductSpecificationInline]
+    inlines = [
+        ProductImageInline,
+        ProductSpecificationInline,
+        ProductVideoInline,
+    ]
 
 
 class CategoryAdmin(admin.ModelAdmin):
@@ -42,3 +60,15 @@ class CategoryAdmin(admin.ModelAdmin):
 admin.site.register(CompanyConfig, CompanyConfigAdmin)
 admin.site.register(Category, CategoryAdmin)
 admin.site.register(Product, ProductAdmin)
+
+
+@admin.register(ProductVideo)
+class ProductVideoAdmin(admin.ModelAdmin):
+    list_display = [
+        "title",
+        "product",
+        "mime_type",
+        "sort_order",
+        "is_active",
+    ]
+    list_filter = ["is_active", "mime_type"]
