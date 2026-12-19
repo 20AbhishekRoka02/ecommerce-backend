@@ -163,3 +163,25 @@ REST_FRAMEWORK = {
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
+
+# Object storage (Railway bucket, S3-compatible). Used when BUCKET is set;
+# otherwise uploads go to the local MEDIA_ROOT.
+if os.environ.get('BUCKET'):
+    STORAGES = {
+        'default': {
+            'BACKEND': 'backend.storage.BucketMediaStorage',
+            'OPTIONS': {
+                'bucket_name': os.environ['BUCKET'],
+                'endpoint_url': os.environ['ENDPOINT'],
+                'region_name': os.environ.get('REGION', 'auto'),
+                'access_key': os.environ['ACCESS_KEY_ID'],
+                'secret_key': os.environ['SECRET_ACCESS_KEY'],
+                'addressing_style': 'virtual',
+                'file_overwrite': False,
+                'querystring_auth': False,
+            },
+        },
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        },
+    }
