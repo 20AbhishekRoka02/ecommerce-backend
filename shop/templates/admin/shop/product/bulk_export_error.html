@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label='shop' %}">Shop</a>
+  &rsaquo; <a href="{% url 'admin:shop_product_changelist' %}">Products</a>
+  &rsaquo; Bulk export
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>Bulk export failed</h1>
+<div class="errornote">{{ error }}</div>
+{% endblock %}

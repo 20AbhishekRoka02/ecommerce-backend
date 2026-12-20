@@ -1,12 +1,21 @@
-from io import StringIO
+from io import BytesIO, StringIO
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+import zipfile
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
+from PIL import Image
+from shop.bulk_import import (
+    BulkImportError,
+    export_products,
+    execute_import,
+    preview_import,
+)
 from shop.models import (
     Category,
     CompanyConfig,
@@ -336,3 +345,229 @@ class SeedSampleDataCommandTests(TestCase):
 
         power_module = Product.objects.get(sku="IR-PSU-1220")
         self.assertFalse(power_module.videos.filter(is_active=True).exists())
+
+
+class BulkProductImportTests(TestCase):
+    def make_zip(self, csv_text, files=None):
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("products.csv", csv_text)
+            for name, data in (files or {}).items():
+                archive.writestr(name, data)
+        return buffer.getvalue()
+
+    def make_image(self, color=(20, 40, 60)):
+        buffer = BytesIO()
+        image = Image.new("RGB", (20, 20), color)
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
+
+    def save_zip(self, data):
+        temp = TemporaryDirectory()
+        path = Path(temp.name) / "bulk.zip"
+        path.write_bytes(data)
+        self.addCleanup(temp.cleanup)
+        return str(path)
+
+    def test_preview_reports_missing_category_and_generates_sku(self):
+        csv_text = (
+            "title,category_name,moq,short_description,is_featured,is_active\n"
+            "USB-C Charger,Chargers,10 Pcs,Fast charger,true,true\n"
+        )
+        zip_path = self.save_zip(self.make_zip(csv_text))
+
+        preview = preview_import(zip_path)
+
+        self.assertEqual(preview.errors, [])
+        self.assertEqual(len(preview.rows), 1)
+        self.assertTrue(preview.rows[0].generated_sku)
+        self.assertEqual(preview.missing_categories, ["Chargers"])
+
+    def test_existing_and_duplicate_supplied_skus_are_rejected(self):
+        category = Category.objects.create(
+            name="Chargers",
+            display_order=1,
+            is_active=True,
+        )
+        Product.objects.create(
+            title="Existing Charger",
+            sku="CHG-001",
+            category=category,
+            moq="1",
+            short_description="Existing",
+            is_featured=False,
+            is_active=True,
+        )
+        csv_text = (
+            "title,sku,category_name,moq,short_description,is_featured,is_active\n"
+            "Existing conflict,CHG-001,Chargers,1,Conflict,true,true\n"
+            "Duplicate,CHG-002,Chargers,1,First,true,true\n"
+            "Duplicate again,CHG-002,Chargers,1,Second,true,true\n"
+        )
+        zip_path = self.save_zip(self.make_zip(csv_text))
+
+        preview = preview_import(zip_path)
+
+        self.assertTrue(
+            any("CHG-001" in error and "already exists" in error
+                for error in preview.errors)
+        )
+        self.assertTrue(
+            any("duplicate SKU" in error for error in preview.errors)
+        )
+
+    def test_import_creates_category_images_specs_and_video(self):
+        csv_text = (
+            "title,category_name,moq,badge,short_description,"
+            "is_featured,is_active,image_files,specifications,"
+            "video_files,video_titles,video_posters\n"
+            "Sensor Module,Sensors,25 Pcs,New Arrival,Industrial sensor,"
+            "true,true,sensor-front.png|sensor-back.png,"
+            "\"{\"\"Output\"\":\"\"4-20mA\"\",\"\"Supply\"\":\"\"24V DC\"\"}\","
+            "sensor-demo.mp4,Sensor demonstration,sensor-poster.png\n"
+        )
+        data = self.make_zip(
+            csv_text,
+            {
+                "images/sensor-front.png": self.make_image(),
+                "images/sensor-back.png": self.make_image((60, 40, 20)),
+                "videos/sensor-demo.mp4": b"video-data",
+                "posters/sensor-poster.png": self.make_image((80, 80, 80)),
+            },
+        )
+        zip_path = self.save_zip(data)
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                preview = preview_import(zip_path)
+                self.assertEqual(preview.errors, [])
+                count = execute_import(zip_path)
+
+            self.assertEqual(count, 1)
+            category = Category.objects.get(slug="sensors")
+            product = Product.objects.get(title="Sensor Module")
+            self.assertEqual(product.category, category)
+            self.assertEqual(product.images.count(), 2)
+            self.assertEqual(
+                list(product.specifications.values_list("name", "value")),
+                [("Output", "4-20mA"), ("Supply", "24V DC")],
+            )
+            video = product.videos.get()
+            self.assertEqual(video.title, "Sensor demonstration")
+            self.assertTrue(video.file.name.endswith(".mp4"))
+            self.assertTrue(video.poster.name.endswith(".png"))
+
+    def test_missing_referenced_image_is_rejected(self):
+        csv_text = (
+            "title,sku,category_name,moq,short_description,"
+            "is_featured,is_active,image_files\n"
+            "Sensor Module,SNS-001,Sensors,1,Sensor,true,true,missing.png\n"
+        )
+        zip_path = self.save_zip(self.make_zip(csv_text))
+
+        preview = preview_import(zip_path)
+
+        self.assertTrue(
+            any("missing image 'missing.png'" in error
+                for error in preview.errors)
+        )
+
+    def test_export_contains_csv_images_specs_and_videos(self):
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                category = Category.objects.create(
+                    name="Sensors",
+                    display_order=1,
+                    is_active=True,
+                )
+                product = Product.objects.create(
+                    title="Sensor Module",
+                    sku="SNS-001",
+                    category=category,
+                    moq="25 Pcs",
+                    short_description="Industrial sensor",
+                    is_featured=True,
+                    is_active=True,
+                )
+                product_image = ProductImage(
+                    product=product,
+                    alt_text="Front",
+                    sort_order=0,
+                )
+                product_image.image.save(
+                    "front.png",
+                    SimpleUploadedFile(
+                        "front.png",
+                        self.make_image(),
+                        content_type="image/png",
+                    ),
+                )
+                product.specifications.create(
+                    name="Output",
+                    value="4-20mA",
+                    sort_order=0,
+                )
+                video = ProductVideo(
+                    product=product,
+                    title="Sensor overview",
+                    sort_order=2,
+                    is_active=False,
+                )
+                video.file.save(
+                    "sensor.mp4",
+                    SimpleUploadedFile(
+                        "sensor.mp4",
+                        b"video-data",
+                        content_type="video/mp4",
+                    ),
+                )
+                video.poster.save(
+                    "sensor-poster.png",
+                    SimpleUploadedFile(
+                        "sensor-poster.png",
+                        self.make_image(),
+                        content_type="image/png",
+                    ),
+                )
+
+                zip_path = export_products(
+                    Product.objects.filter(pk=product.pk)
+                )
+                try:
+                    with zipfile.ZipFile(zip_path, "r") as archive:
+                        names = archive.namelist()
+                        csv_text = archive.read("products.csv").decode(
+                            "utf-8-sig"
+                        )
+                        self.assertIn("products.csv", names)
+                        self.assertTrue(
+                            any(name.startswith("images/") for name in names)
+                        )
+                        self.assertTrue(
+                            any(name.startswith("videos/") for name in names)
+                        )
+                        self.assertTrue(
+                            any(name.startswith("posters/") for name in names)
+                        )
+                        self.assertIn("SNS-001", csv_text)
+                        self.assertIn("Sensors", csv_text)
+                        self.assertIn("Output", csv_text)
+                        self.assertIn("Sensor overview", csv_text)
+                        self.assertIn("false", csv_text)
+                finally:
+                    os.unlink(zip_path)
+
+    def test_bad_json_specifications_are_rejected(self):
+        csv_text = (
+            "title,sku,category_name,moq,short_description,"
+            "is_featured,is_active,specifications\n"
+            "Sensor Module,SNS-001,Sensors,1,Sensor,true,true,not-json\n"
+        )
+        zip_path = self.save_zip(self.make_zip(csv_text))
+
+        preview = preview_import(zip_path)
+
+        self.assertTrue(
+            any("specifications must be valid JSON" in error
+                for error in preview.errors)
+        )

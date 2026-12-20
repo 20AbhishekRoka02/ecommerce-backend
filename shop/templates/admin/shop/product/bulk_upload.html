@@ -1,0 +1,124 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label='shop' %}">Shop</a>
+  &rsaquo; <a href="{% url 'admin:shop_product_changelist' %}">Products</a>
+  &rsaquo; Bulk upload
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>Bulk upload products</h1>
+
+<div class="module">
+  <h2>ZIP structure</h2>
+  <pre>bulk-products.zip
+├── products.csv
+├── images/
+├── videos/
+└── posters/</pre>
+  <p>
+    <code>products.csv</code> requires <code>title</code> and
+    <code>category_name</code>. Optional columns include <code>sku</code>,
+    <code>moq</code>, <code>badge</code>, <code>short_description</code>,
+    <code>is_featured</code>, <code>is_active</code>,
+    <code>image_files</code>, <code>specifications</code>,
+    <code>video_files</code>, <code>video_titles</code>, and
+    <code>video_posters</code>.
+  </p>
+</div>
+
+{% if not preview or preview.errors %}
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <fieldset class="module aligned">
+    {{ form.as_p }}
+  </fieldset>
+  <div class="submit-row">
+    <input type="submit" value="Preview import" class="default">
+  </div>
+</form>
+{% endif %}
+
+{% if preview %}
+  <div class="module">
+    <h2>Preview</h2>
+    {% if preview.errors %}
+      <ul class="messagelist">
+        {% for error in preview.errors %}
+          <li class="error">{{ error }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>
+        {{ preview.rows|length }} product(s),
+        {{ preview.image_count }} image(s),
+        and {{ preview.video_count }} video(s) are ready.
+      </p>
+
+      {% if preview.missing_categories %}
+        <p><strong>These categories will be created after confirmation:</strong></p>
+        <ul>
+          {% for category_name in preview.missing_categories %}
+            <li>{{ category_name }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      <table>
+        <thead>
+          <tr>
+            <th>CSV row</th>
+            <th>Title</th>
+            <th>SKU</th>
+            <th>Category</th>
+            <th>Images</th>
+            <th>Specifications</th>
+            <th>Videos</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in preview.rows %}
+            <tr>
+              <td>{{ row.row_number }}</td>
+              <td>{{ row.title }}</td>
+              <td>
+                {{ row.sku }}
+                {% if row.generated_sku %}<em>(generated)</em>{% endif %}
+              </td>
+              <td>
+                {{ row.category_name }}
+                {% if not row.category_exists %}<em>(new)</em>{% endif %}
+              </td>
+              <td>{{ row.image_files|length }}</td>
+              <td>{{ row.specifications|length }}</td>
+              <td>{{ row.video_files|length }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if has_confirmable_preview %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="confirm">
+        <div class="submit-row">
+          <input type="submit" value="Confirm and import" class="default">
+        </div>
+      </form>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endif %}
+
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="cancel">
+  <div class="submit-row">
+    <input type="submit" value="Cancel" class="deletelink">
+  </div>
+</form>
+{% endblock %}
