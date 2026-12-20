@@ -1,4 +1,9 @@
-from rest_framework.viewsets import ReadOnlyModelViewSet
+from rest_framework.mixins import (
+    ListModelMixin,
+    RetrieveModelMixin,
+    UpdateModelMixin,
+)
+from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
 from django.db.models import Prefetch
 from shop.models import Product, Category, CompanyConfig, ProductVideo
 from shop.serializers import ProductSerializer, CategorySerializer, CompanyConfigSerializer
@@ -24,6 +29,15 @@ class CategoryViewSet(ReadOnlyModelViewSet):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
 
-class ComapanyConfigViewSet(ReadOnlyModelViewSet):
+class CompanyConfigViewSet(
+    ListModelMixin,
+    RetrieveModelMixin,
+    UpdateModelMixin,
+    GenericViewSet,
+):
     queryset = CompanyConfig.objects.all()
     serializer_class = CompanyConfigSerializer
+
+
+# Backward-compatible name for existing imports.
+ComapanyConfigViewSet = CompanyConfigViewSet

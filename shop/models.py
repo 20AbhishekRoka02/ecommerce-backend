@@ -15,7 +15,11 @@ class CompanyConfig(models.Model):
     favicon = models.ImageField(upload_to="assets/")
     hero_badge_text = models.CharField()
     hero_title = models.CharField()
-    hero_background_image = models.ImageField(upload_to="assets/")
+    hero_background_image = models.ImageField(
+        upload_to="company/",
+        blank=True,
+        null=True,
+    )
     phone_number = models.CharField()
     whatsapp_number = models.CharField()
     email = models.EmailField()

@@ -10,6 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
+from rest_framework.test import APIClient
 from shop.bulk_import import (
     BulkImportError,
     export_products,
@@ -40,7 +41,7 @@ class MediaFilesTests(SimpleTestCase):
             ).as_posix(),
             "cateogry/sensors.png",
         )
-        for field_name in ("logo", "favicon", "hero_background_image"):
+        for field_name in ("logo", "favicon"):
             with self.subTest(field=field_name):
                 self.assertEqual(
                     Path(
@@ -50,6 +51,14 @@ class MediaFilesTests(SimpleTestCase):
                     ).as_posix(),
                     "assets/business.png",
                 )
+        self.assertEqual(
+            Path(
+                CompanyConfig._meta.get_field(
+                    "hero_background_image"
+                ).generate_filename(company_config, "hero-background.webp")
+            ).as_posix(),
+            "company/hero-background.webp",
+        )
 
     def test_media_route_serves_files_from_media_root(self):
         with TemporaryDirectory() as media_root:
@@ -231,6 +240,60 @@ class ProductVideoValidationTests(SimpleTestCase):
         )
 
         validate_product_video(upload)
+
+
+class CompanyConfigAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.config = CompanyConfig.objects.create(
+            business_name="IR Electronics",
+            tagline="Innovative Technology",
+            logo="assets/logo.png",
+            favicon="assets/favicon.ico",
+            hero_badge_text="B2B Wholesale",
+            hero_title="Industrial Components",
+            phone_number="9800000000",
+            whatsapp_number="9800000000",
+            email="info@example.com",
+        )
+
+    def test_patch_hero_background_image_returns_absolute_url(self):
+        image_buffer = BytesIO()
+        Image.new("RGB", (1920, 1080), "navy").save(
+            image_buffer,
+            format="PNG",
+        )
+        upload = SimpleUploadedFile(
+            "hero-background.png",
+            image_buffer.getvalue(),
+            content_type="image/png",
+        )
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.patch(
+                    f"/api/shop/companyconfig/{self.config.pk}/",
+                    {"hero_background_image": upload},
+                    format="multipart",
+                )
+
+                self.assertEqual(response.status_code, 200)
+                hero_url = response.json()["hero_background_image"]
+                self.assertIn(
+                    "/media/company/hero-background",
+                    hero_url,
+                )
+                self.assertTrue(hero_url.startswith("http://testserver"))
+
+    def test_patch_can_clear_hero_background_image(self):
+        response = self.client.patch(
+            f"/api/shop/companyconfig/{self.config.pk}/",
+            {"hero_background_image": None},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["hero_background_image"])
 
 
 class SlugifyOnSaveTests(TestCase):
